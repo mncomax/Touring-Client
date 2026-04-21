@@ -19,6 +19,8 @@ from app.schemas.common import BaseSchema, Pagination
 class DealExtractionStatus(StrEnum):
     PENDING_REVIEW = "pending_review"
     CONFIRMED = "confirmed"
+    # `applied` wird gesetzt wenn approve_extraction die Venue-Felder persistiert hat.
+    APPLIED = "applied"
     REJECTED = "rejected"
 
 

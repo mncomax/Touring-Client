@@ -47,5 +47,19 @@ services:
     restart: unless-stopped
     profiles: ["full"]
 
+  celery-worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: touring-celery
+    command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
+    env_file: .env
+    depends_on:
+      - redis
+    volumes:
+      - ./apps/api:/app
+    restart: unless-stopped
+    profiles: ["full"]
+
 volumes:
   redis-data:

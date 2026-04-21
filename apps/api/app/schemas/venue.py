@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import EmailStr, Field
+from pydantic import Field
 
 from app.schemas.common import BaseSchema, CountryCode, Pagination
 
@@ -26,7 +26,7 @@ class ParkingSize(StrEnum):
 class VenueContact(BaseSchema):
     name: str
     role: str | None = None
-    email: EmailStr | None = None
+    email: str | None = None
     phone: str | None = None
 
 

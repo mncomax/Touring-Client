@@ -1,14 +1,14 @@
 /**
- * Minimaler API-Client-Stub.
+ * Minimaler API-Client mit Supabase-Session-basierter Auth.
  *
- * Auth-Header-Befüllung ist Placeholder bis Wave 2a (Supabase-Session-Handling).
- * Bis dahin wird ein statischer Dev-Token aus dem LocalStorage verwendet (nur Client-Side).
+ * apiFetch liest das Access-Token automatisch aus der aktiven Supabase-Session
+ * und setzt den Authorization-Header. Läuft nur client-seitig (kein SSR-Support).
  */
+import { createBrowserClient } from '@/lib/supabase/client';
 
 export function getApiBaseUrl(): string {
   const url = process.env.NEXT_PUBLIC_API_URL;
   if (!url || url.length === 0) {
-    // Fallback für lokale Entwicklung
     return 'http://localhost:8000';
   }
   return url.replace(/\/$/, '');
@@ -32,11 +32,14 @@ type ApiFetchOptions = Omit<RequestInit, 'body'> & {
   raw?: boolean;
 };
 
-function resolveAuthToken(): string | null {
-  // Wave 2a: echtes Supabase-Session-Token. Bis dahin nur Dev-Placeholder.
+async function resolveAuthToken(): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem('touring_dev_token');
+    const supabase = createBrowserClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return session?.access_token ?? null;
   } catch {
     return null;
   }
@@ -57,7 +60,8 @@ export async function apiFetch<T = unknown>(
   if (!finalHeaders.has('Accept')) {
     finalHeaders.set('Accept', 'application/json');
   }
-  const token = resolveAuthToken();
+
+  const token = await resolveAuthToken();
   if (token && !finalHeaders.has('Authorization')) {
     finalHeaders.set('Authorization', `Bearer ${token}`);
   }
@@ -90,7 +94,6 @@ export async function apiFetch<T = unknown>(
     return response as unknown as T;
   }
 
-  // 204 No Content
   if (response.status === 204) return undefined as T;
 
   const contentType = response.headers.get('content-type') ?? '';

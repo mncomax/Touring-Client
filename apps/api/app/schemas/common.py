@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class BaseSchema(BaseModel):
@@ -53,7 +53,7 @@ class UserTier(StrEnum):
 
 class UserProfile(BaseSchema):
     id: UUID
-    email: EmailStr
+    email: str  # EmailStr benötigt pydantic[email] — plain str bis pydantic[email] in deps
     role: UserRole = UserRole.USER
     tier: UserTier = UserTier.SOLO
     created_at: datetime | None = None
