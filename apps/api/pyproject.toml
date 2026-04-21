@@ -24,6 +24,8 @@ dependencies = [
   "slowapi>=0.1.9",
   "pypdf>=5.1.0",
   "python-dateutil>=2.9.0",
+  "jsonschema>=4.23.0",
+  "polyline>=2.0.2",
 ]
 
 [dependency-groups]
@@ -35,6 +37,8 @@ dev = [
   "mypy>=1.13.0",
   "respx>=0.21.1",
   "freezegun>=1.5.1",
+  "openapi-spec-validator>=0.7.1",
+  "pyyaml>=6.0.2",
 ]
 
 [build-system]

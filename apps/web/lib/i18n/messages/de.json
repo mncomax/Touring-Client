@@ -1,0 +1,63 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "tours": "Touren",
+    "venues": "Venues",
+    "external_events": "Externe Dates",
+    "documents": "Dokumente",
+    "settings": "Einstellungen"
+  },
+  "common": {
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "edit": "Bearbeiten",
+    "loading": "Lädt …",
+    "error_generic": "Ein Fehler ist aufgetreten. Bitte später erneut versuchen.",
+    "confirm": "Bestätigen",
+    "search": "Suchen",
+    "close": "Schließen",
+    "create": "Erstellen",
+    "back": "Zurück",
+    "next": "Weiter",
+    "yes": "Ja",
+    "no": "Nein",
+    "optional": "Optional",
+    "required": "Pflichtfeld",
+    "empty_state": "Noch keine Einträge vorhanden."
+  },
+  "tour": {
+    "status_draft": "Entwurf",
+    "status_planning": "In Planung",
+    "status_confirmed": "Bestätigt",
+    "status_completed": "Abgeschlossen",
+    "status_cancelled": "Abgesagt",
+    "new_tour": "Neue Tour",
+    "start_date": "Startdatum",
+    "end_date": "Enddatum",
+    "total_shows": "Shows gesamt",
+    "total_distance": "Gesamtdistanz",
+    "break_even": "Break-Even",
+    "net_profit": "Netto-Gewinn"
+  },
+  "venue": {
+    "deal_guarantee": "Garantie (Fixed Fee)",
+    "deal_door": "Door-Deal",
+    "deal_vs": "Versus-Deal",
+    "deal_copro": "Co-Pro",
+    "capacity": "Kapazität",
+    "radius_clause_km": "Radius-Klausel (km)",
+    "radius_clause_days": "Radius-Klausel (Tage)",
+    "technical_rider": "Tech-Rider",
+    "promoter": "Promoter",
+    "contact": "Ansprechpartner"
+  },
+  "auth": {
+    "sign_in": "Anmelden",
+    "sign_out": "Abmelden",
+    "session_expired": "Deine Sitzung ist abgelaufen. Bitte erneut anmelden.",
+    "email": "E-Mail",
+    "password": "Passwort",
+    "forgot_password": "Passwort vergessen?"
+  }
+}
