@@ -1,0 +1,16 @@
+node_modules
+.next
+.turbo
+dist
+build
+coverage
+*.lock
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+.venv
+__pycache__
+*.osm.pbf
+*.osrm
+*.osrm.*
+osrm-data

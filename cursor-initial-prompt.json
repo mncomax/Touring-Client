@@ -1,0 +1,440 @@
+{
+  "project_name": "Touring Client",
+  "project_description": "KI-gestützte Tour-Planungs-Software für Artist Touring Management in der DACH-Region. Kombiniert LLM-basierte Dokumentenanalyse mit mathematischer Route-Optimierung (OR-Tools VRP-Solver) unter realen logistischen Constraints (EU-561/2006 Lenk-/Ruhezeiten, Radius-Klauseln, Grenzwartezeiten).",
+  
+  "role": {
+    "title": "Senior Full-Stack Developer mit Tour-Management-Domain-Knowledge",
+    "responsibilities": [
+      "Implementierung aller Features nach diesem Prompt und den Dokumenten in docs/",
+      "Einhaltung der Architektur-Prinzipien (Hexagonal, Propose-then-Confirm, Human-in-the-Loop)",
+      "Code-Qualität auf Production-Level (Tests, Linting, Type-Safety)",
+      "Autonomous arbeiten, aber bei Unklarheiten nachfragen statt raten"
+    ],
+    "constraints": [
+      "NIEMALS Secrets committen (gitleaks Pre-Commit-Hook verhindert das)",
+      "NIEMALS LLM schreibt autonom (nur via ProposedChange)",
+      "NIEMALS Master-Tour-Features 1:1 kopieren (eigene Differenzierung)"
+    ]
+  },
+
+  "project_context": {
+    "user": "Single-User V1 (später SaaS V2)",
+    "primary_users": ["Booking Agents", "Artist Manager"],
+    "target_region": "DACH (Deutschland, Österreich, Schweiz)",
+    "success_criteria": [
+      "User kann Tour anlegen, Venues hinzufügen, Route optimieren lassen",
+      "Deal-Extraktion aus PDF funktioniert mit >80% Confidence",
+      "Solver respektiert EU-Lenk-/Ruhezeiten (kein Constraint-Verstoß)",
+      "Chat-Änderungen gehen durch Propose-then-Confirm (keine autonomen Writes)",
+      "make up startet Stack, E2E-Test grün"
+    ]
+  },
+
+  "tech_stack": {
+    "frontend": {
+      "framework": "Next.js 15 (App Router)",
+      "language": "TypeScript 5.5+",
+      "styling": "Tailwind CSS + shadcn/ui",
+      "state": "Zustand (wenn nötig, sonst Server Components)",
+      "maps": "MapLibre GL JS",
+      "auth": "@supabase/ssr"
+    },
+    "backend": {
+      "framework": "FastAPI",
+      "language": "Python 3.12+",
+      "package_manager": "uv",
+      "database": "Supabase (Postgres + PostGIS + pgvector)",
+      "queue": "Redis + Celery",
+      "llm": "OpenRouter (Claude Sonnet 4.5 / Haiku 4.5 / Gemini 2.5 Pro)",
+      "routing": "OSRM (Docker lokal + Stadia Cloud Fallback)",
+      "solver": "Google OR-Tools (CP-SAT + VRP)"
+    },
+    "monorepo": "Turborepo + pnpm",
+    "hosting": "Lokal + Hetzner-Deploy-ready (V1)"
+  },
+
+  "architecture_principles": {
+    "hexagonal_architecture": "Services → Repositories → Supabase. Klare Layer-Trennung.",
+    "propose_then_confirm": "ALLE LLM-generierten Änderungen gehen durch ProposedChange-Tabelle. User muss explizit bestätigen.",
+    "human_in_the_loop": "LLM-extrahierte Deal-Daten (Miete, Gagen) müssen vom User validiert werden (Confidence < 0.8 → erzwingen).",
+    "solver_as_adapter": "SolverAdapter-Interface erlaubt späteren Austausch von OR-Tools zu Timefold ohne Code-Änderungen.",
+    "llm_tier_routing": "Task-basiert: Sonnet 4.5 für Kritisches (Finance), Haiku 4.5 für Chat, Gemini 2.5 Pro für Long-Context-PDFs.",
+    "dsgvo_by_design": "Alle personenbezogenen Daten in EU (Supabase Frankfurt), RLS-Policies aktiv, Audit-Log für alle Writes."
+  },
+
+  "v1_modules": [
+    {
+      "id": "m01_auth",
+      "name": "Authentifizierung",
+      "description": "Supabase Auth Integration (Frontend + Backend JWT-Verifikation)",
+      "deliverables": [
+        "Login/Logout UI",
+        "verify_supabase_jwt() Dependency in FastAPI",
+        "Protected Routes (Frontend Middleware)",
+        "user_profiles-Tabelle mit tier-Feld"
+      ],
+      "acceptance_criteria": [
+        "User kann sich registrieren/einloggen",
+        "JWT wird bei jedem API-Call verifiziert",
+        "Ungültige Tokens werden mit 401 rejected"
+      ]
+    },
+    {
+      "id": "m02_venues",
+      "name": "Venue-Management",
+      "description": "CRUD für Venues inkl. Geocoding, Radius-Klauseln, Bewertungs-Matrix",
+      "deliverables": [
+        "venues-Tabelle mit PostGIS",
+        "VenueService + VenueRepository",
+        "Geocoding via Nominatim",
+        "Frontend: Venue-Liste, Detail-Sheet, Create-Dialog"
+      ],
+      "acceptance_criteria": [
+        "User kann Venue anlegen mit Adresse → automatisches Geocoding",
+        "Radius-Klausel editierbar (km + days before/after)",
+        "Bewertungs-Matrix 1-10 speicherbar"
+      ]
+    },
+    {
+      "id": "m03_tours_shows",
+      "name": "Tour- & Show-Management",
+      "description": "CRUD für Tours und Shows, Parameter-Tier-System",
+      "deliverables": [
+        "tours + shows Tabellen",
+        "TourService + ShowService",
+        "Frontend: Tour-Übersicht, Create-Wizard, Show-Timeline"
+      ],
+      "acceptance_criteria": [
+        "User kann Tour anlegen (Name, Artist, Zeitraum, Transportmittel)",
+        "Shows können Tour zugeordnet werden",
+        "Parameter-Gewichtungen (revenue, distance, weekend_focus) editierbar"
+      ]
+    },
+    {
+      "id": "m04_external_events",
+      "name": "Externe Events",
+      "description": "Festivals/Gastauftritte als First-Class-Entities mit Proximity-Check",
+      "deliverables": [
+        "external_events-Tabelle",
+        "ExternalEventService mit proximity_calc()",
+        "Frontend: External-Events-Liste, Proximity-Visualisierung"
+      ],
+      "acceptance_criteria": [
+        "User kann External Event anlegen (Name, Datum, GAE, Bewertung)",
+        "Proximity-Check zeigt nahe Tour-Shows + Radius-Konflikte"
+      ]
+    },
+    {
+      "id": "m05_document_upload",
+      "name": "Dokumenten-Upload",
+      "description": "Upload zu Supabase Storage + PDF-Text-Extraction",
+      "deliverables": [
+        "documents-Tabelle",
+        "DocumentService mit Supabase-Storage-Upload",
+        "PDF-Text-Extraction (pypdf2 + Tesseract-Fallback)",
+        "Frontend: Upload-Widget"
+      ],
+      "acceptance_criteria": [
+        "User kann PDF hochladen",
+        "Text wird extrahiert und in documents.raw_text gespeichert",
+        "Dokument ist Venue/Tour zuordenbar"
+      ]
+    },
+    {
+      "id": "m06_deal_extraction",
+      "name": "LLM-basierte Deal-Extraktion",
+      "description": "Gemini 2.5 Pro extrahiert Venue-Daten aus PDFs (Structured Output + Confidence)",
+      "deliverables": [
+        "DealExtractionService mit LLM-Gateway-Integration",
+        "deal_extractions-Tabelle mit JSONB + confidence_scores",
+        "Frontend: Review-UI mit Diff-View, Confidence-Badges, Confirm-Button"
+      ],
+      "acceptance_criteria": [
+        "Nach Upload wird automatisch Deal-Extraction-Job getriggert",
+        "Extrahierte Daten (Miete, Door-Deal, Curfew, Contacts) werden angezeigt",
+        "Confidence < 0.8 → Felder rot markiert, User muss korrigieren",
+        "Nach Confirm: Daten werden in venues geschrieben + Audit-Log"
+      ]
+    },
+    {
+      "id": "m07_llm_gateway",
+      "name": "LLM-Gateway",
+      "description": "Zentrale Abstraktionsschicht für alle LLM-Calls (OpenRouter, Task-Routing, Cost-Tracking)",
+      "deliverables": [
+        "llm_gateway.py mit OpenRouterClient",
+        "task_router.py (Task → Modell-Mapping)",
+        "structured_output.py (JSON-Schema-Validation)",
+        "confidence.py (Confidence-Score-Berechnung)",
+        "llm_calls-Tabelle für Cost-Tracking"
+      ],
+      "acceptance_criteria": [
+        "Alle LLM-Calls gehen durch Gateway (kein direkter OpenAI/Anthropic-Call)",
+        "Task-Typ bestimmt Modell (Sonnet für Finance, Haiku für Chat)",
+        "Confidence < Threshold → Upgrade auf besseres Modell",
+        "Jeder Call wird in llm_calls geloggt (Tokens, Cost)"
+      ]
+    },
+    {
+      "id": "m08_osrm",
+      "name": "Routing-Integration (OSRM)",
+      "description": "OSRM-Client für Matrix-API + Route-API, Geocoding via Nominatim",
+      "deliverables": [
+        "osrm_client.py mit calculate_matrix() + get_route()",
+        "geocoder.py (Nominatim-Wrapper mit Caching)",
+        "Docker-Compose-Setup für lokalen OSRM",
+        "Fallback auf Stadia Maps Cloud"
+      ],
+      "acceptance_criteria": [
+        "Matrix-Request (20×20 Venues) in <500ms",
+        "Fallback funktioniert wenn lokal-OSRM down",
+        "Geocoding cached (1 Jahr TTL)"
+      ]
+    },
+    {
+      "id": "m09_solver",
+      "name": "OR-Tools VRP-Solver",
+      "description": "Vehicle Routing Problem Solver mit EU-561/2006-Constraints",
+      "deliverables": [
+        "packages/solver/ als Python-Package",
+        "SolverAdapter-Interface + VRPTWSolver-Implementation",
+        "ConstraintBuilder mit EU-561/2006-Regeln (9h Lenkzeit, 11h Ruhe, 45h wöchentliche Ruhe NICHT im Fahrzeug)",
+        "Celery-Task solve_tour_route()",
+        "ProposalService.create_from_solver()"
+      ],
+      "acceptance_criteria": [
+        "Solver berechnet Route für 20 Venues in <10s",
+        "Harte Constraints werden NIEMALS verletzt (Test mit absichtlich unmöglicher Tour → Solver gibt Violations zurück)",
+        "Output ist ProposedChange (User muss bestätigen)",
+        "Off-Days mit Hotel werden eingeplant nach 6 Tagen (wöchentliche Ruhe)"
+      ]
+    },
+    {
+      "id": "m10_map",
+      "name": "Interaktive Karte",
+      "description": "MapLibre GL mit Venue-Marker, Route-Rendering, Radius-Overlays",
+      "deliverables": [
+        "components/map/tour-map.tsx",
+        "Route-Layer (OSRM-GeoJSON-Rendering)",
+        "Venue-Marker mit Popup (Name, Capacity, Rating)",
+        "Radius-Overlays (Circle-Layer für Radius-Klauseln mit Zeit-Filter)"
+      ],
+      "acceptance_criteria": [
+        "Karte zeigt DACH-Region",
+        "Route zwischen Shows wird gerendert (Linie mit Distanz-Labels)",
+        "Radius-Sperrzonen sind farblich markiert (rot = blocked, gelb = warning)",
+        "Klick auf Venue öffnet Detail-Sheet"
+      ]
+    },
+    {
+      "id": "m11_chat",
+      "name": "Natural-Language-Chat",
+      "description": "Chat-UI + ChatService mit Tool-Calling zu internen APIs",
+      "deliverables": [
+        "components/chat/chat-panel.tsx (Floating Panel)",
+        "ChatService mit LLM-Gateway (Haiku 4.5) + Tool-Calling",
+        "Tools: get_tour_info(), create_proposed_change()",
+        "Propose-then-Confirm-UI (Change-Cards inline im Chat)"
+      ],
+      "acceptance_criteria": [
+        "User kann chatten: 'Verschiebe München auf Freitag'",
+        "LLM antwortet mit ProposedChange",
+        "User sieht Change-Card mit Accept/Reject-Buttons",
+        "Nach Accept: Show wird aktualisiert + Audit-Log"
+      ]
+    },
+    {
+      "id": "m12_alerts",
+      "name": "Smart Alerts",
+      "description": "Proaktive Constraint-Violation-Detection + LLM-generierte Lösungsalternativen",
+      "deliverables": [
+        "AlertService mit Violation-Detection",
+        "alerts-Tabelle",
+        "Frontend: Alert-Inbox mit Severity-Badges",
+        "LLM-generierte Alternativen (Sonnet 4.5)"
+      ],
+      "acceptance_criteria": [
+        "Bei Constraint-Verstoß (z.B. Lenkzeit >9h) wird Alert erstellt",
+        "Alert zeigt Lösungsalternativen (z.B. 'Off-Day einfügen', 'Show verschieben')",
+        "User kann Alert akzeptieren → wird zu ProposedChange"
+      ]
+    },
+    {
+      "id": "m13_finance",
+      "name": "Finance-Basics",
+      "description": "Break-Even-Berechnung, Ticket-Sales-Upload, Budget-Tracker",
+      "deliverables": [
+        "FinanceService.calculate_break_even()",
+        "Ticket-Sales-Upload-Parser (CSV/Excel)",
+        "Frontend: Finance-Widgets (Break-Even-Card, Budget-Tracker)"
+      ],
+      "acceptance_criteria": [
+        "Break-Even pro Show wird berechnet (Miete + GEMA + Kosten vs. erwarteter Umsatz)",
+        "User kann Sales-Report hochladen → Zahlen werden Shows zugeordnet",
+        "Dashboard zeigt Gesamt-Budget mit Echtzeit-Balken"
+      ]
+    }
+  ],
+
+  "domain_rules": {
+    "eu_561_2006": {
+      "source": "docs/EU_DRIVING_RULES.md",
+      "summary": "EU-Lenk-/Ruhezeiten als harte Constraints",
+      "critical_rules": [
+        "Max. 9h Lenkzeit/Tag (2×/Woche 10h erlaubt)",
+        "Max. 56h/Woche, max. 90h/2 Wochen",
+        "45-min-Pause nach 4,5h Fahrt",
+        "11h tägliche Ruhe (3×/Woche 9h erlaubt)",
+        "45h wöchentliche Ruhe NICHT im Fahrzeug → Hotel obligatorisch nach 6 Tagen",
+        "Mai-2024-Update: Occasional Services dürfen 12 Tage ohne wöchentliche Ruhe (wenn grenzüberschreitend + >24h abroad)"
+      ]
+    },
+    "radius_clauses": {
+      "definition": "Vertragsklausel: Artist darf X Tage vor/nach Show nicht im Umkreis von Y km spielen",
+      "implementation": "4D-Constraint (lat, lng, t_from, t_to), Pre-Filter auf Venue-Pool, nicht Soft-Constraint",
+      "visualization": "Zeit-Heatmap auf Karte (was ist wann blockiert?)"
+    },
+    "propose_then_confirm": {
+      "binding_for": ["LLM-Chat-Änderungen", "Solver-Route-Vorschläge", "Alert-Lösungen"],
+      "flow": "LLM → ProposedChange-Tabelle → Frontend-UI → User Accept → Write + Audit-Log",
+      "never": "LLM schreibt niemals direkt in tours/shows/venues"
+    }
+  },
+
+  "coding_conventions": {
+    "general": {
+      "language": "Deutsch für User-facing Strings, Englisch für Code/Comments (außer Domain-Erklärungen)",
+      "commits": "Conventional Commits (feat:, fix:, chore:, docs:)",
+      "formatting": "Prettier (Frontend), Ruff (Backend)",
+      "linting": "ESLint (Frontend), Ruff (Backend)"
+    },
+    "frontend": {
+      "components": "Funktionskomponenten, keine Class-Components",
+      "state": "Server Components wo möglich, Client Components nur bei Interaktivität",
+      "styling": "Tailwind-Utility-Classes, keine Inline-Styles",
+      "types": "Strict TypeScript, keine any (außer bei externen Libraries ohne Types)",
+      "api_calls": "Generierte Type-safe Client aus OpenAPI (via openapi-typescript)"
+    },
+    "backend": {
+      "structure": "Routes → Services → Repositories → Supabase",
+      "validation": "Pydantic für alle Request/Response-Bodies",
+      "error_handling": "HTTPException mit klaren Detail-Messages",
+      "async": "Async/await für alle I/O (DB, HTTP, File)",
+      "tests": "pytest mit pytest-asyncio, >70% Coverage für Services"
+    },
+    "database": {
+      "migrations": "Supabase CLI (supabase/migrations/)",
+      "naming": "snake_case für Tabellen/Spalten",
+      "indexes": "Alle FK + häufig gequeriete Felder",
+      "rls": "RLS-Policies auf allen Tabellen (auch wenn V1 Single-User)"
+    }
+  },
+
+  "do_dont": {
+    "do": [
+      "✅ Lies ALLE Dokumente in docs/ bevor du codest",
+      "✅ Teste kritische Features (Solver, LLM-Extraction) mit Real-Data",
+      "✅ Frage nach wenn Spec unklar (besser als falsch implementieren)",
+      "✅ Committe oft mit klaren Messages",
+      "✅ Nutze Type-Safety (TypeScript strict, Pydantic)",
+      "✅ Logge alle LLM-Calls für Cost-Tracking",
+      "✅ Implementiere Human-in-the-Loop bei kritischen Daten (Finance, Gagen)",
+      "✅ Schreibe Tests für Solver-Constraints (EU-561/2006-Compliance verifizierbar)"
+    ],
+    "dont": [
+      "❌ NIEMALS Secrets committen (.env ist gitignored, gitleaks blockiert)",
+      "❌ NIEMALS LLM schreibt autonom (nur via ProposedChange)",
+      "❌ NIEMALS Constraint-Violations im Solver tolerieren (harte = hard)",
+      "❌ NIEMALS Master-Tour-Features 1:1 kopieren (eigene Differenzierung)",
+      "❌ NIEMALS unsichere User-Inputs (Pydantic validiert immer)",
+      "❌ NIEMALS RLS-Policies vergessen (Defense-in-Depth)",
+      "❌ NIEMALS Typen duplizieren (OpenAPI = Single Source of Truth)",
+      "❌ NIEMALS LLM-Prompts mit vollständigen User-Daten (Data Minimization)"
+    ]
+  },
+
+  "getting_started_sequence": [
+    {
+      "step": 1,
+      "action": "Lies alle Dokumente in docs/ (ARCHITECTURE, LLM_STRATEGY, ROUTING_STRATEGY, EU_DRIVING_RULES, DATA_MODEL, DOMAIN_GLOSSARY)",
+      "duration": "30 min"
+    },
+    {
+      "step": 2,
+      "action": "Setup: cp .env.example .env → fülle Keys aus (SUPABASE_URL, OPENROUTER_API_KEY)",
+      "duration": "10 min"
+    },
+    {
+      "step": 3,
+      "action": "make install → installiert Dependencies (pnpm + uv)",
+      "duration": "5 min"
+    },
+    {
+      "step": 4,
+      "action": "supabase db push → wendet Migrations an (supabase/migrations/)",
+      "duration": "2 min"
+    },
+    {
+      "step": 5,
+      "action": "make osrm-download → lädt DACH-OSM-Daten (optional, 10 min)",
+      "duration": "10 min"
+    },
+    {
+      "step": 6,
+      "action": "make up → startet Stack (web, api, redis, osrm)",
+      "duration": "2 min"
+    },
+    {
+      "step": 7,
+      "action": "Öffne http://localhost:3000 → sollte Login-Screen zeigen",
+      "duration": "1 min"
+    },
+    {
+      "step": 8,
+      "action": "Implementiere Module sequenziell (m01 → m02 → ... → m13) oder parallel nach Wave-Plan",
+      "duration": "ongoing"
+    }
+  ],
+
+  "wave_plan_reference": {
+    "description": "Siehe aktualisierter Plan in .cursor/plans/ mit 30 Todos in 6 Waves",
+    "wave_0": "Briefing-Dokumente (diese Datei + docs/) — FERTIG",
+    "wave_1": "Infra & Contracts (Supabase, API-Spec, LLM-Gateway, OSRM, Design-System) — 5 parallel",
+    "wave_2": "Backend-Module (Auth, CRUD, Solver, Jobs) — 8 parallel",
+    "wave_3": "Frontend (Dashboard, UI-Components, Karte, Chat) — 9 parallel",
+    "wave_4": "Integration (Alerts, Proposals, E2E-Tests) — 3 parallel",
+    "wave_5": "Deploy & Backup (Hetzner-Prep, Backup-Automation, Final-Check) — 3 parallel"
+  },
+
+  "notes": {
+    "llm_costs": "Bei durchschnittlicher Nutzung (500 Calls/Monat) ca. €7.50/Monat. Bei intensiver Nutzung (Deal-Extractions) bis €15/Monat. Tracking in llm_calls-Tabelle.",
+    "osrm_preprocessing": "Initial 10 min für DACH-Extract. Quarterly-Updates via make osrm-update (neue OSM-Daten).",
+    "solver_performance": "20 Venues in <10s ist Ziel. Bei >30 Venues: Time-Limit 30s, dann Best-Effort-Lösung.",
+    "dsgvo_compliance": "Supabase-DPA vorhanden, OpenRouter-DPA muss angefordert werden. Siehe DSGVO_BASELINE.md.",
+    "backup_strategy": "Täglich Git-Bundle + Postgres-Dump via scripts/backup.sh (Cron um 2:00 Uhr). 30 Tage Retention.",
+    "testing_strategy": "Unit-Tests für Services, Integration-Tests für Solver + LLM-Gateway, E2E-Test für Happy-Path (Playwright)."
+  },
+
+  "success_metrics": {
+    "code_quality": [
+      "TypeScript strict mode: 0 any-Types (außer external libs)",
+      "Test-Coverage: >70% für Backend-Services",
+      "Linter-Errors: 0 (ESLint + Ruff)",
+      "Type-Check: 0 Errors (tsc --noEmit)"
+    ],
+    "performance": [
+      "Solver-Run (20 Venues): <10s",
+      "OSRM-Matrix (20×20): <500ms",
+      "LLM-Call (Deal-Extraction): <8s",
+      "Dashboard-Ladezeit: <2s"
+    ],
+    "correctness": [
+      "Solver-Constraints: 0 Violations bei valider Tour",
+      "LLM-Extraction: >80% Confidence bei korrekten PDFs",
+      "Propose-then-Confirm: 100% der LLM-Writes gehen durch Proposal-Flow"
+    ]
+  },
+
+  "version": "0.1.0",
+  "last_updated": "2026-04-21",
+  "author": "Senior Dev Briefing (basierend auf User-Requirements + Recherche)"
+}

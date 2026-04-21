@@ -1,0 +1,17 @@
+title = "Touring Client – Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example placeholders and node_modules"
+paths = [
+  '''(.*?)(\.env\.example)''',
+  '''node_modules''',
+  '''pnpm-lock\.yaml''',
+  '''package-lock\.json''',
+]
+regexes = [
+  '''sk-or-v1-XXXXXX''',
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.<placeholder>''',
+]

@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Optional: gitleaks via Homebrew (brew install gitleaks)
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --no-banner --redact || {
+    echo "✖ gitleaks fand mögliche Secrets. Commit abgebrochen."
+    exit 1
+  }
+fi

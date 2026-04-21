@@ -1,0 +1,252 @@
+# ==============================================
+# Touring Client — Cursor AI Rules
+# ==============================================
+# Persistente Regeln für Cursor AI Agent während der Entwicklung.
+# Diese Regeln ergänzen cursor-initial-prompt.json.
+
+# ==============================================
+# Sprache & Kommunikation
+# ==============================================
+# Deutsch für User-facing Strings (UI-Text, Fehler-Messages, Logs)
+# Englisch für Code, Variablen, Funktionen, Comments (außer Domain-Erklärungen)
+# Commit-Messages: Englisch, Conventional Commits Format
+
+# ==============================================
+# Architektur-Prinzipien (BINDEND)
+# ==============================================
+
+## Hexagonal Architecture
+# Backend: Routes → Services → Repositories → Supabase
+# Niemals DB-Calls direkt in Routes
+# Services enthalten Business-Logic, Repositories nur Data-Access
+
+## Propose-then-Confirm (KRITISCH!)
+# ALLE LLM-generierten Änderungen gehen durch proposed_changes-Tabelle
+# LLM schreibt NIEMALS direkt in tours/shows/venues
+# Flow: LLM → ProposedChange → User-Confirm → Write + Audit-Log
+
+## Human-in-the-Loop
+# Kritische Daten (Finance, Gagen, Verträge) müssen vom User validiert werden
+# Confidence-Score < 0.8 → UI erzwingt Review
+# Source-Snippet aus PDF immer anzeigen (Nachvollziehbarkeit)
+
+## Solver als Adapter
+# SolverAdapter-Interface → OR-Tools-Implementation
+# Später austauschbar ohne Breaking Changes in Service-Layer
+
+## LLM-Tier-Routing
+# Kritisch (Finance, Deal-Validation): Claude Sonnet 4.5
+# Chat / Tour-Manipulation: Claude Haiku 4.5
+# Long-Context (PDFs >200k Tokens): Gemini 2.5 Pro
+# Bulk / Geocoding: Gemini 2.5 Flash
+
+## DSGVO by Design
+# RLS-Policies auf ALLEN Tabellen (auch V1 Single-User)
+# Audit-Log für alle Schreib-Operationen
+# Personenbezogene Daten nur in EU (Supabase Frankfurt)
+
+# ==============================================
+# Coding-Standards
+# ==============================================
+
+## TypeScript (Frontend)
+# Strict Mode aktiviert (tsconfig.json: strict: true)
+# Keine any-Types (außer bei external libs ohne Types → dann unknown + Type-Guard)
+# Funktionskomponenten, keine Class-Components
+# Server Components wo möglich, Client Components nur bei Interaktivität
+# Props-Interfaces immer explizit definieren
+# Tailwind-Utility-Classes, keine Inline-Styles
+
+## Python (Backend)
+# Type-Hints für alle Funktionen (mypy-compliant)
+# Pydantic für alle Request/Response-Bodies
+# Async/await für alle I/O (DB, HTTP, File)
+# F-Strings für String-Formatting (nicht .format() oder %)
+# List-Comprehensions statt map/filter wo lesbar
+# Keine Exceptions für Control-Flow (nur für Errors)
+
+## Naming Conventions
+# Frontend: camelCase (Variablen, Funktionen), PascalCase (Components, Types)
+# Backend: snake_case (Variablen, Funktionen), PascalCase (Classes)
+# Database: snake_case (Tabellen, Spalten)
+# Constants: SCREAMING_SNAKE_CASE
+
+## Comments
+# KEINE offensichtlichen Comments ("// Increment counter")
+# Nur Non-Obvious Intent, Trade-Offs, Constraints
+# Domain-Begriffe (Radius-Klausel, Door-Deal, Lenk-/Ruhezeit) kurz erklären wenn unklar
+# TODO-Comments mit Ticket-Referenz oder Datum (// TODO(2026-05): Implement GEMA-Modul)
+
+# ==============================================
+# Testing
+# ==============================================
+
+## Unit-Tests
+# Pflicht für alle Services (Backend)
+# pytest mit pytest-asyncio
+# Fixtures in conftest.py
+# Mocks für externe Abhängigkeiten (LLM, OSRM, Supabase bei Unit-Tests)
+
+## Integration-Tests
+# Real-LLM-Calls nur in @pytest.mark.integration (teuer, nicht in CI)
+# Real-OSRM-Calls mit lokalem Docker-Container
+# Test-Supabase-Projekt für DB-Tests
+
+## E2E-Tests
+# Playwright für Frontend
+# Happy-Path: Login → Tour anlegen → Venue hinzufügen → Solver → Route sehen
+# Critical-Path: PDF-Upload → Deal-Extraction → Review → Confirm
+
+## Test-Coverage
+# Ziel: >70% für Backend-Services
+# Kritische Module (Solver, LLM-Gateway, Finance) >90%
+
+# ==============================================
+# Security (BINDEND!)
+# ==============================================
+
+## Secrets
+# NIEMALS in Code committen (gitleaks Pre-Commit-Hook verhindert das)
+# .env ist gitignored
+# .env.example mit Platzhaltern + Kommentaren wo Keys zu bekommen
+
+## Input-Validation
+# ALLE User-Inputs via Pydantic validieren (Backend)
+# XSS-Schutz: React escapet automatisch, NIEMALS dangerouslySetInnerHTML (außer mit react-markdown)
+# SQL-Injection: Supabase-Client nutzt Prepared Statements automatisch
+
+## LLM-Prompt-Injection
+# System-Prompt mit klaren Boundaries
+# Input-Sanitization gegen "Ignore previous instructions"
+# Rate-Limiting (100 Chat-Messages/Stunde)
+
+## Supabase Service-Key
+# NIEMALS im Frontend verwenden (nur ANON_KEY)
+# Backend: Service-Key nur für Admin-Operations (z.B. User löschen)
+
+# ==============================================
+# Performance
+# ==============================================
+
+## Frontend
+# Next.js Image-Component für alle Bilder
+# Dynamic Imports für große Components (Map-Widget)
+# Memo() nur bei erwiesener Performance-Problemen (kein Premature Optimization)
+
+## Backend
+# DB-Queries: Select nur benötigte Spalten (nicht SELECT *)
+# Indexes auf alle FK + häufig gequeriete Felder
+# N+1-Problem vermeiden (Joins statt Loops mit einzelnen Queries)
+
+## LLM-Calls
+# Caching wo sinnvoll (Geocoding-Plausiblität, Venue-Similarity)
+# Batch-Requests wo möglich (nicht 10× einzeln, sondern 1× mit 10 Venues)
+
+## OSRM
+# Matrix-Results cachen (Redis, 24h TTL)
+# Venue-Pool auf max. 30 reduzieren vor Solver (Pre-Filter Radius-Konflikte)
+
+# ==============================================
+# Error-Handling
+# ==============================================
+
+## Frontend
+# Try-Catch um alle async-Calls
+# Toast-Notifications bei Errors (shadcn/ui Toast)
+# Sentry für unhandled Exceptions
+
+## Backend
+# HTTPException mit klaren detail-Messages
+# Logging mit strukturiertem Format (JSON)
+# Kein Stack-Trace in Production-Responses (nur in Dev)
+
+## LLM-Gateway
+# Retry mit exponential backoff (3 Versuche)
+# Fallback-Chain bei Rate-Limits (OpenRouter routet automatisch)
+# Bei final failure: User-freundlicher Error ("LLM-Service nicht verfügbar, bitte später versuchen")
+
+# ==============================================
+# Git-Workflow
+# ==============================================
+
+## Commits
+# Conventional Commits: feat:, fix:, chore:, docs:, test:, refactor:
+# Beispiele:
+#   feat(venues): add radius clause editor
+#   fix(solver): correct weekly rest constraint (EU 561/2006)
+#   chore(deps): update next.js to 15.0.3
+
+## Branches
+# Feature-Branches: feat/w2b-venue-crud, feat/w3d-tour-planner
+# Merge via PR (auch wenn Solo-Dev, für saubere History)
+# Branch Protection auf main (keine Direct Pushes)
+
+## Pre-Commit-Hooks
+# husky + gitleaks (verhindert Secret-Commits)
+# commitlint (erzwingt Conventional Commits)
+
+# ==============================================
+# Documentation
+# ==============================================
+
+## Wann dokumentieren?
+# Neue Domain-Regeln → docs/DOMAIN_GLOSSARY.md erweitern
+# Architektur-Änderungen → docs/ARCHITECTURE.md updaten
+# Neue LLM-Task-Types → docs/LLM_STRATEGY.md erweitern
+# API-Changes → apps/api/openapi.yaml updaten (dann regenerate Types)
+
+## Inline-Docs
+# Komplexe Solver-Constraints → Comment mit EU-561/2006-Referenz
+# LLM-Prompts → Comment mit Task-Typ + erwartetes Output-Format
+# Finanz-Berechnungen → Comment mit Formel (Break-Even = ...)
+
+# ==============================================
+# Dependencies
+# ==============================================
+
+## Neue Packages hinzufügen
+# Frontend: pnpm add <package>
+# Backend: uv add <package>
+# Keine Major-Versions ohne Review (Breaking Changes)
+# Keine Packages mit <100 GitHub-Stars ohne guten Grund
+
+## Updates
+# Quarterly: pnpm update + uv lock --upgrade
+# Security-Patches: sofort
+# npm audit / safety check vor jedem Deployment
+
+# ==============================================
+# DO / DON'T Checklist
+# ==============================================
+
+## ✅ DO
+# - Lies cursor-initial-prompt.json + docs/ BEVOR du codest
+# - Teste kritische Features mit Real-Data (Solver, LLM-Extraction)
+# - Frage nach bei Spec-Unklarheiten (besser als falsch implementieren)
+# - Nutze Type-Safety (TypeScript strict, Pydantic)
+# - Logge alle LLM-Calls für Cost-Tracking
+# - Implementiere Human-in-the-Loop bei kritischen Daten
+# - Schreibe Tests für Solver-Constraints
+
+## ❌ DON'T
+# - NIEMALS Secrets committen (.env ist gitignored, gitleaks blockiert)
+# - NIEMALS LLM schreibt autonom (nur via ProposedChange)
+# - NIEMALS Constraint-Violations im Solver tolerieren (harte = hard)
+# - NIEMALS Master-Tour-Features 1:1 kopieren (eigene Differenzierung)
+# - NIEMALS unsichere User-Inputs (Pydantic validiert immer)
+# - NIEMALS RLS-Policies vergessen (Defense-in-Depth)
+# - NIEMALS Typen duplizieren (OpenAPI = Single Source of Truth)
+# - NIEMALS LLM-Prompts mit vollständigen User-Daten (Data Minimization)
+
+# ==============================================
+# Bei Unsicherheit
+# ==============================================
+# 1. Lies relevante Docs (docs/)
+# 2. Prüfe cursor-initial-prompt.json
+# 3. Grepe Codebase nach ähnlichen Patterns
+# 4. Frage User explizit (besser als raten)
+
+# ==============================================
+# Letzte Aktualisierung: 2026-04-21
+# Version: 0.1.0 (Wave 0 — Documentation & Setup)
+# ==============================================

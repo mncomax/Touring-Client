@@ -1,0 +1,23 @@
+[project]
+name = "touring-solver"
+version = "0.1.0"
+description = "OR-Tools VRPTW solver with EU 561/2006 constraints"
+requires-python = ">=3.12"
+dependencies = [
+  "ortools>=9.11.4210",
+  "pydantic>=2.9.0",
+  "structlog>=24.4.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.3",
+  "ruff>=0.7.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["solver"]
