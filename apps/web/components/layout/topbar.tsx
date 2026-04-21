@@ -1,6 +1,8 @@
 'use client';
 
-import { Bell, ChevronDown, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Bell, ChevronDown, MessageSquare, Search } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import {
   Dropdown,
@@ -12,49 +14,70 @@ import {
 } from '@/components/ui/dropdown';
 import { Badge } from '@/components/ui/badge';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import { apiFetch } from '@/lib/api';
+import { useTourStore } from '@/store/tour-store';
+import { useChatStore } from '@/store/chat-store';
 
-export interface TourOption {
+interface TourOption {
   id: string;
   name: string;
 }
 
+interface TourListResponse {
+  items: TourOption[];
+  total: number;
+}
+
 export interface TopbarProps {
-  tours?: TourOption[];
-  activeTourId?: string;
-  onTourChange?: (id: string) => void;
   unreadAlerts?: number;
 }
 
-const DEFAULT_TOURS: TourOption[] = [
-  { id: 'demo-herbst-2026', name: 'Herbsttour 2026' },
-  { id: 'demo-festivals-2026', name: 'Festivals Sommer 2026' },
-];
+export function Topbar({ unreadAlerts = 0 }: TopbarProps) {
+  const router = useRouter();
+  const { activeTourId, activeTourName, setActiveTour } = useTourStore();
+  const { toggleChat, isOpen } = useChatStore();
 
-export function Topbar({
-  tours = DEFAULT_TOURS,
-  activeTourId = DEFAULT_TOURS[0]?.id,
-  onTourChange,
-  unreadAlerts = 0,
-}: TopbarProps) {
-  const activeTour = tours.find((tour) => tour.id === activeTourId) ?? tours[0];
+  const { data } = useQuery<TourListResponse>({
+    queryKey: ['tours', 'list'],
+    queryFn: () => apiFetch<TourListResponse>('/tours?page_size=50'),
+    retry: 1,
+  });
+
+  const tours = data?.items ?? [];
+  const displayName = activeTourName ?? (tours[0]?.name) ?? '–';
+
+  function handleTourSelect(tour: TourOption) {
+    setActiveTour(tour.id, tour.name);
+  }
 
   return (
     <header className="flex h-16 items-center gap-4 border-b border-border-subtle bg-bg-base px-6">
       <Dropdown>
         <DropdownTrigger className="inline-flex items-center gap-2 rounded-md border border-border-default bg-bg-elevated px-3 py-2 text-sm hover:bg-bg-overlay transition-colors">
           <span className="text-text-muted text-xs uppercase tracking-wide">Tour</span>
-          <span className="text-text-primary font-medium">{activeTour?.name ?? '–'}</span>
+          <span className="text-text-primary font-medium">{displayName}</span>
           <ChevronDown className="h-4 w-4 text-text-muted" aria-hidden="true" />
         </DropdownTrigger>
         <DropdownContent align="start" className="min-w-[16rem]">
           <DropdownLabel>Meine Touren</DropdownLabel>
-          {tours.map((tour) => (
-            <DropdownItem key={tour.id} onClick={() => onTourChange?.(tour.id)}>
-              {tour.name}
-            </DropdownItem>
-          ))}
+          {tours.length > 0 ? (
+            tours.map((tour) => (
+              <DropdownItem
+                key={tour.id}
+                onClick={() => handleTourSelect(tour)}
+                aria-current={tour.id === activeTourId ? 'true' : undefined}
+              >
+                {tour.name}
+              </DropdownItem>
+            ))
+          ) : (
+            <DropdownItem disabled>Noch keine Touren vorhanden</DropdownItem>
+          )}
           <DropdownSeparator />
-          <DropdownItem>+ Neue Tour anlegen</DropdownItem>
+          <DropdownItem onClick={() => router.push('/tours')}>
+            + Neue Tour anlegen
+          </DropdownItem>
         </DropdownContent>
       </Dropdown>
 
@@ -72,6 +95,22 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-2">
+        {/* Chat-Toggle */}
+        <button
+          type="button"
+          onClick={toggleChat}
+          aria-label="KI-Assistent öffnen"
+          aria-pressed={isOpen}
+          className={cn(
+            'relative inline-flex h-10 w-10 items-center justify-center rounded-md transition-colors',
+            isOpen
+              ? 'bg-accent/15 text-accent border border-accent/40'
+              : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
+          )}
+        >
+          <MessageSquare className="h-5 w-5" />
+        </button>
+
         <button
           type="button"
           className="relative inline-flex h-10 w-10 items-center justify-center rounded-md text-text-secondary hover:bg-bg-elevated hover:text-text-primary transition-colors"

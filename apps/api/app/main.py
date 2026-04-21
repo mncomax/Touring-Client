@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.routers import health
 from app.routers import deal_extractions, jobs
 from app.routers import documents, external_events, venues, shows, tours, users
+from app.routers import weather
 
 
 @asynccontextmanager
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(documents.router)
     app.include_router(deal_extractions.router)
     app.include_router(jobs.router)
+    app.include_router(weather.router)
     return app
 
 
